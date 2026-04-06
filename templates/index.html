@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Calculator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="calculator-container">
+        <div class="calculator">
+            <h1>Calculator</h1>
+            <div class="display" id="display">0</div>
+            
+            <div class="buttons">
+                <!-- Row 1 -->
+                <button class="btn function-btn" onclick="clearDisplay()">C</button>
+                <button class="btn function-btn" onclick="deleteLastChar()">DEL</button>
+                <button class="btn function-btn" onclick="appendOperation('sqrt')">√</button>
+                <button class="btn operation-btn" onclick="appendOperation('divide')">/</button>
+                
+                <!-- Row 2 -->
+                <button class="btn number-btn" onclick="appendNumber('7')">7</button>
+                <button class="btn number-btn" onclick="appendNumber('8')">8</button>
+                <button class="btn number-btn" onclick="appendNumber('9')">9</button>
+                <button class="btn operation-btn" onclick="appendOperation('multiply')">*</button>
+                
+                <!-- Row 3 -->
+                <button class="btn number-btn" onclick="appendNumber('4')">4</button>
+                <button class="btn number-btn" onclick="appendNumber('5')">5</button>
+                <button class="btn number-btn" onclick="appendNumber('6')">6</button>
+                <button class="btn operation-btn" onclick="appendOperation('subtract')">-</button>
+                
+                <!-- Row 4 -->
+                <button class="btn number-btn" onclick="appendNumber('1')">1</button>
+                <button class="btn number-btn" onclick="appendNumber('2')">2</button>
+                <button class="btn number-btn" onclick="appendNumber('3')">3</button>
+                <button class="btn operation-btn" onclick="appendOperation('add')">+</button>
+                
+                <!-- Row 5 -->
+                <button class="btn number-btn" onclick="appendNumber('0')">0</button>
+                <button class="btn number-btn" onclick="appendNumber('.')">.</button>
+                <button class="btn function-btn" onclick="appendOperation('percentage')">%</button>
+                <button class="btn equals-btn" onclick="calculate()">=</button>
+                
+                <!-- Row 6 -->
+                <button class="btn function-btn power-btn" onclick="appendOperation('power')">x^y</button>
+            </div>
+            
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        let display = document.getElementById('display');
+        let errorMessage = document.getElementById('errorMessage');
+        let currentInput = '0';
+        let previousInput = '';
+        let operation = null;
+        let shouldResetDisplay = false;
+
+        function updateDisplay() {
+            display.textContent = currentInput;
+        }
+
+        function appendNumber(num) {
+            clearError();
+            
+            if (shouldResetDisplay) {
+                currentInput = num;
+                shouldResetDisplay = false;
+            } else {
+                if (currentInput === '0' && num !== '.') {
+                    currentInput = num;
+                } else if (num === '.' && currentInput.includes('.')) {
+                    return;
+                } else {
+                    currentInput += num;
+                }
+            }
+            
+            updateDisplay();
+        }
+
+        function appendOperation(op) {
+            clearError();
+            
+            if (operation !== null && !shouldResetDisplay) {
+                calculate();
+            }
+            
+            if (op === 'sqrt') {
+                performSqrt();
+            } else if (op === 'percentage') {
+                performPercentage();
+            } else if (op === 'power') {
+                operation = op;
+                previousInput = currentInput;
+                shouldResetDisplay = true;
+            } else {
+                operation = op;
+                previousInput = currentInput;
+                shouldResetDisplay = true;
+            }
+        }
+
+        function performSqrt() {
+            const operand = parseFloat(currentInput);
+            sendCalculationRequest('sqrt', operand, null);
+        }
+
+        function performPercentage() {
+            const operand = parseFloat(currentInput);
+            sendCalculationRequest('percentage', previousInput || operand, operand);
+        }
+
+        function calculate() {
+            if (operation === null) return;
+            
+            const operand1 = parseFloat(previousInput);
+            const operand2 = parseFloat(currentInput);
+            
+            sendCalculationRequest(operation, operand1, operand2);
+            operation = null;
+            shouldResetDisplay = true;
+        }
+
+        function sendCalculationRequest(op, operand1, operand2) {
+            const payload = {
+                operation: op,
+                operand1: operand1,
+                operand2: operand2
+            };
+
+            fetch('/api/calculate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentInput = data.result.toString();
+                    updateDisplay();
+                } else {
+                    showError(data.error);
+                    currentInput = '0';
+                    updateDisplay();
+                }
+            })
+            .catch(error => {
+                showError('Connection error');
+                console.error('Error:', error);
+            });
+        }
+
+        function clearDisplay() {
+            clearError();
+            currentInput = '0';
+            previousInput = '';
+            operation = null;
+            shouldResetDisplay = false;
+            updateDisplay();
+        }
+
+        function deleteLastChar() {
+            clearError();
+            if (currentInput.length > 1) {
+                currentInput = currentInput.slice(0, -1);
+            } else {
+                currentInput = '0';
+            }
+            updateDisplay();
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+
+        function clearError() {
+            errorMessage.textContent = '';
+            errorMessage.style.display = 'none';
+        }
+
+        // Initialize display on page load
+        updateDisplay();
+    </script>
+</body>
+</html>
